@@ -124,6 +124,9 @@ LoadScheme("revision_indoor_check",	"revision_indoor_check",stype_stalker)   -- 
 LoadScheme("redone_ai_aim_settings",	"redone_ai_aim_settings",stype_stalker)
 LoadScheme("redone_ai_weapons",		"redone_ai_weapons",	stype_stalker)
 LoadScheme("redone_ai_injured",		"redone_ai_injured",	stype_stalker)
+LoadScheme("demonized_molotov_binder",	"demonized_molotov_binder",	stype_stalker)
+LoadScheme("redone_ai_weapons",		"redone_ai_weapons",	stype_stalker)
+LoadScheme("redone_ai_injured",		"redone_ai_injured",	stype_stalker)
 LoadScheme("xr_eat_medkit",		"xr_eat_medkit",	stype_stalker)
 ----------------------------------------------------------------------
 function on_game_start()
