@@ -8,12 +8,8 @@
 -- Used by AOE classes, hence the name, but can be used for any arbitrary danger
 -- Based on axr_stalker_panic
 
-local actid = 188121
-local evaid = 188121
-
-demonized_stalker_aoe_panic = demonized_stalker_aoe_panic or {}
-demonized_stalker_aoe_panic.actid = actid
-demonized_stalker_aoe_panic.evaid = evaid
+actid = 188121
+evaid = 188121
 -------------------------------
 local db = db
 local level = level
@@ -51,6 +47,9 @@ function can_panic(npc)
 		or npc:section() == "actor_visual_stalker"
 	)
 end
+
+-- Public API consumed by demonized_molotov_binder.script.
+demonized_stalker_aoe_panic.can_panic = can_panic
 
 function npc_init_aoe_tables(obj_id)
 	if obj_id == AC_ID then return end
@@ -124,10 +123,6 @@ function npc_remove_aoe_panic_deferred(obj_id, AOE_class)
 		return npc_remove_aoe_panic(obj_id, AOE_class)
 	end)
 end
-
--- Public API consumed by redone_npc_fleeing.script.
-demonized_stalker_aoe_panic.npc_add_aoe_panic = npc_add_aoe_panic
-demonized_stalker_aoe_panic.npc_remove_aoe_panic = npc_remove_aoe_panic
 
 -------------------------------------------------------------------------------------
 -- EVALUATOR STALKER AOE PANIC
@@ -443,11 +438,11 @@ end
 -------------------------------------------------------------------------------------
 -- BINDER STALKER AOE PANIC
 -------------------------------------------------------------------------------------
-function demonized_stalker_aoe_panic.setup_generic_scheme(npc,ini,scheme,section,stype,temp)
+function setup_generic_scheme(npc,ini,scheme,section,stype,temp)
 	local st = xr_logic.assign_storage_and_bind(npc,ini,"stalker_aoe_panic",section,temp)
 end
 
-function demonized_stalker_aoe_panic.add_to_binder(npc,ini,scheme,section,storage,temp)
+function add_to_binder(npc,ini,scheme,section,storage,temp)
 	if not npc then return end
 	local manager = npc:motivation_action_manager()
 	if not manager then return end
@@ -475,7 +470,7 @@ function demonized_stalker_aoe_panic.add_to_binder(npc,ini,scheme,section,storag
 	--xr_logic.subscribe_action_for_events(npc, storage, temp.action)
 end
 
-function demonized_stalker_aoe_panic.configure_actions(npc,ini,scheme,section,stype,temp)
+function configure_actions(npc,ini,scheme,section,stype,temp)
 	if not npc then return end
 	local manager = npc:motivation_action_manager()
 	if not manager or not temp.action then return end
@@ -508,14 +503,14 @@ function demonized_stalker_aoe_panic.configure_actions(npc,ini,scheme,section,st
 	end
 end 
 
-function demonized_stalker_aoe_panic.disable_generic_scheme(npc,scheme,stype)
+function disable_generic_scheme(npc,scheme,stype)
 	local st = db.storage[npc:id()][scheme]
 	if st then
 		st.enabled = false
 	end
 end
 
-function demonized_stalker_aoe_panic.npc_add_precondition(action)
+function npc_add_precondition(action)
 	if not action then return end
 	action:add_precondition(world_property(evaid,false))
 end
