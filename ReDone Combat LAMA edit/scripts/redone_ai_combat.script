@@ -606,4 +606,5 @@ end
 -- file loaded last would ever actually run.
 function redone_ai_combat.on_game_start()
         on_option_change()
+        RegisterScriptCallback("on_option_change", on_option_change)
 end
