@@ -2,20 +2,34 @@
 -- Makes repeated release requests harmless when the object is already absent.
 -- If the ALife existence probe itself fails, defer to the original function.
 
-if not _G.__lama_alife_release_id_patch then
+_G.zzz_alife_release_fix = _G.zzz_alife_release_fix or {}
+local zzz_alife_release_fix = _G.zzz_alife_release_fix
+
+local function install()
+    if _G.__lama_alife_release_id_patch then return end
+
     local original_alife_release_id = _G.alife_release_id
-    if type(original_alife_release_id) == "function" then
-        _G.__lama_alife_release_id_patch = true
-        _G.alife_release_id = function(id, msg, ...)
-            if id == nil then return end
-            if type(alife_object) == "function" then
-                local ok, object = pcall(alife_object, id)
-                if ok and object == nil then return end
-                -- On probe failure, call the original function.
-            end
-            return original_alife_release_id(id, msg, ...)
-        end
-    else
+    if type(original_alife_release_id) ~= "function" then
         printf("![zzz_alife_release_fix] alife_release_id is unavailable; patch skipped")
+        return
     end
+
+    _G.__lama_alife_release_id_patch = true
+    _G.alife_release_id = function(id, msg, ...)
+        if id == nil then return end
+
+        if type(_G.alife_object) == "function" then
+            local ok, object = pcall(_G.alife_object, id)
+            if ok and object == nil then
+                return
+            end
+            -- If the probe fails, defer to the original release function.
+        end
+
+        return original_alife_release_id(id, msg, ...)
+    end
+end
+
+function zzz_alife_release_fix.on_game_start()
+    install()
 end
