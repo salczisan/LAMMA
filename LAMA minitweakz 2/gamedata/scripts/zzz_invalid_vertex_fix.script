@@ -8,7 +8,7 @@
 -- NOTE: the {@ } errors at level load happen in CALifeStorageManager::load
 -- (C++), before any Lua runs.  They reflect the PREVIOUS save state and will
 -- stop appearing for cleaned objects on the NEXT load after a save.
--- This script cannot prevent those errors — it can only remove the cause.
+-- With CFG_DRY_RUN=true this script only reports candidates; it does not repair or release them.
 --
 -- Runs deferred (CFG_DELAY_SEC) after actor_on_first_update.
 -- Resets on level transition so every level is scanned on first visit.
