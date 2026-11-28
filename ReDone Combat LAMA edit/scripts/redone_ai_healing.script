@@ -5,8 +5,12 @@
 
 -- Generic panic scheme for healing states
 
-actid = 188190
-evaid = 188190
+local actid = 188190
+local evaid = 188190
+
+redone_ai_healing = redone_ai_healing or {}
+redone_ai_healing.actid = actid
+redone_ai_healing.evaid = evaid
 -------------------------------
 local db = db
 local time_global = time_global
@@ -231,7 +235,7 @@ end
 -- Public priority/reservation query used by other generic combat schemes.
 -- Healing reserves the NPC as soon as the continuous WAIT-SAFE window begins,
 -- not only after the healing action has initialized.
-function is_healing_reserved(npc)
+function redone_ai_healing.is_healing_reserved(npc)
 	if not npc then
 		return false
 	end
@@ -526,11 +530,11 @@ end
 -------------------------------------------------------------------------------------
 -- GENERIC SCHEME BINDER
 -------------------------------------------------------------------------------------
-function setup_generic_scheme(npc, ini, scheme, section, stype, temp)
+function redone_ai_healing.setup_generic_scheme(npc, ini, scheme, section, stype, temp)
 	xr_logic.assign_storage_and_bind(npc, ini, scheme, section, temp)
 end
 
-function add_to_binder(npc, ini, scheme, section, storage, temp)
+function redone_ai_healing.add_to_binder(npc, ini, scheme, section, storage, temp)
 	if not npc then
 		return
 	end
@@ -568,7 +572,7 @@ end
 -------------------------------------------------------------------------------------
 -- CONFIGURE ACTIONS
 -------------------------------------------------------------------------------------
-function configure_actions(npc, ini, scheme, section, stype, temp)
+function redone_ai_healing.configure_actions(npc, ini, scheme, section, stype, temp)
 	if not npc or not temp.action then
 		return
 	end
@@ -613,7 +617,7 @@ function configure_actions(npc, ini, scheme, section, stype, temp)
 	end
 end
 
-function disable_generic_scheme(npc, scheme, stype)
+function redone_ai_healing.disable_generic_scheme(npc, scheme, stype)
 	local storage = db.storage[npc:id()][scheme]
 	if storage then
 		storage.enabled = false
@@ -623,7 +627,7 @@ function disable_generic_scheme(npc, scheme, stype)
 	end
 end
 
-function npc_add_precondition(action)
+function redone_ai_healing.npc_add_precondition(action)
 	if action then
 		action:add_precondition(world_property(evaid, false))
 	end
@@ -636,7 +640,7 @@ local function npc_on_death_callback(npc)
 	cleanup_injector(npc)
 end
 
-function on_game_start()
+function redone_ai_healing.on_game_start()
 	if initialized then
 		return
 	end
