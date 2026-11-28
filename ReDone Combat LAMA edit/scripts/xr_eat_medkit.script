@@ -1,5 +1,3 @@
-xr_eat_medkit = xr_eat_medkit or {}
-
 --[[
 ************************************************************
 					xr_eat_medkit
@@ -9,6 +7,8 @@ by Alundaio original by Rulix
 Copyright (C) 2012 Alundaio
 This work is licensed under a Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported License
 --]]
+
+xr_eat_medkit = xr_eat_medkit or {}
 
 local _eating = {}
 local _enabled
