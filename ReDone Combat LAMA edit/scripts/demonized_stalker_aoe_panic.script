@@ -11,8 +11,6 @@
 local actid = 188121
 local evaid = 188121
 
--- Export the identifiers required by the healing/prone priority constraints,
--- while keeping the actual values private to this scheme.
 demonized_stalker_aoe_panic = demonized_stalker_aoe_panic or {}
 demonized_stalker_aoe_panic.actid = actid
 demonized_stalker_aoe_panic.evaid = evaid
