@@ -5,7 +5,7 @@
 
 if _G.__lama_cover_callback_patch_installed then return end
 
-local original_SendScriptCallback = SendScriptCallback
+local original_SendScriptCallback = _G.SendScriptCallback
 if type(original_SendScriptCallback) ~= "function" then
     printf("![cover_callback_patch] SendScriptCallback is unavailable; patch skipped")
     return
@@ -27,7 +27,7 @@ local function is_confirmed_dead(name, obj)
 end
 
 _G.__lama_cover_callback_patch_installed = true
-SendScriptCallback = function(name, obj, ...)
+_G.SendScriptCallback = function(name, obj, ...)
     if is_confirmed_dead(name, obj) then return end
     return original_SendScriptCallback(name, obj, ...)
 end
