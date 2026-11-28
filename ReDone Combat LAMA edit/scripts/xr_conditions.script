@@ -2861,8 +2861,9 @@ end
 -- param 2 is job section (ie. "logic@walker_1") in this case omit 'logic@'
 function obj_on_job_hit_by(actor,npc,p)
 	local board = SIMBOARD
-	local smart = p[1] and board and board.smarts_by_names[p[1]]
-	local id = smart and smart.npc_by_job_section["logic@"..p[2]]
+	local smart = p and p[1] and board and board.smarts_by_names[p[1]]
+	local job_map = smart and smart.npc_by_job_section
+	local id = p and p[2] and job_map and job_map["logic@"..p[2]]
 	local st = id and db.storage[id]
 	local obj = id and level.object_by_id(id)
 
