@@ -1,12 +1,14 @@
 --[[
     Compat shim: dynamic_news_helper calls bare IsActor() which is not
-    a global in Anomaly 1.5.3. Fixes both GetWeaponClass (line 657)
-    and GetWeaponDescription (line 685) at the root.
---]]
+    a global in Anomaly 1.5.3. Keep the public global API, but protect
+    ID access because callers can pass non-game or stale objects.
+]]
 if not IsActor then
     function IsActor(obj)
-        return db.actor ~= nil
-            and obj ~= nil
-            and obj:id() == db.actor:id()
+        if not (db and db.actor and obj) then return false end
+        local ok, result = pcall(function()
+            return obj:id() == db.actor:id()
+        end)
+        return ok and result == true
     end
 end
