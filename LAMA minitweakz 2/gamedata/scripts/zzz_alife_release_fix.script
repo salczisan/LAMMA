@@ -3,10 +3,10 @@
 -- If the ALife existence probe itself fails, defer to the original function.
 
 if not _G.__lama_alife_release_id_patch then
-    local original_alife_release_id = alife_release_id
+    local original_alife_release_id = _G.alife_release_id
     if type(original_alife_release_id) == "function" then
         _G.__lama_alife_release_id_patch = true
-        alife_release_id = function(id, msg, ...)
+        _G.alife_release_id = function(id, msg, ...)
             if id == nil then return end
             if type(alife_object) == "function" then
                 local ok, object = pcall(alife_object, id)
