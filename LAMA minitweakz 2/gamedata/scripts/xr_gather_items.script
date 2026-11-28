@@ -4,7 +4,8 @@
 	modified_by: 
 --]]
 
-xr_gather_items = xr_gather_items or {}
+_G.xr_gather_items = _G.xr_gather_items or {}
+local xr_gather_items = _G.xr_gather_items
 
 local evaid = 90005
 local actid = 90005
@@ -27,7 +28,6 @@ local LootTable
 local ArtifactDectection
 local ArtifactSearchTimer
 local ArtifactCommunities
-local UseCorpseLootTable
 
 ------------------------------------------
 -- Localized Functions
