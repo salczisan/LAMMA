@@ -126,9 +126,14 @@ local function get_valid_danger(npc, enemy)
 		return false
 	end
 
-	local cls = enemy:clsid()
-	if not cls or not (IsStalker(nil, cls) or IsMonster(nil, cls)) then
-		return false
+	-- IsStalker() tests CAI_Stalker, not the player CActor. Allow the actor
+	-- explicitly so id 0 can pass through the hit/memory danger path.
+	local is_actor = db.actor and enemy:id() == db.actor:id()
+	if not is_actor then
+		local cls = enemy:clsid()
+		if not cls or not (IsStalker(nil, cls) or IsMonster(nil, cls)) then
+			return false
+		end
 	end
 
 	if not enemy:alive() then
@@ -212,8 +217,9 @@ local function get_danger_object(npc)
 				local eid = enemy_obj and enemy_obj:id()
 				local enemy = get_danger_by_id(eid)
 				if enemy and enemy:id() ~= npc:id() then
-					local cls = enemy:clsid()
-					if cls and (IsStalker(nil, cls) or IsMonster(nil, cls)) then
+					local is_actor = db.actor and enemy:id() == db.actor:id()
+					local cls = not is_actor and enemy:clsid()
+					if is_actor or (cls and (IsStalker(nil, cls) or IsMonster(nil, cls))) then
 						if enemy:alive() and get_valid_danger(npc, enemy) then
 							local dist = npc:position():distance_to_sqr(enemy:position())
 							if dist < best_dist then
@@ -683,7 +689,9 @@ local function npc_on_death_callback(npc, who)
 	-- The victim is already in its death callback; do not require :alive()
 	-- here or the killer's last position can never be stored after death.
 	-- "who" can be an anomaly/zone, so validate its entity class before :alive().
-	if not who or not (IsStalker(who) or IsMonster(who)) or not who:alive() then
+	-- The player is a CActor, not a CAI_Stalker, and must be allowed explicitly.
+	local is_actor = who and db.actor and who:id() == db.actor:id()
+	if not who or not (is_actor or IsStalker(who) or IsMonster(who)) or not who:alive() then
 		return
 	end
 
@@ -702,8 +710,10 @@ local function npc_on_hit_callback(npc, amount, local_direction, who, bone_index
 		return
 	end
 
-	-- FIX: same missing guard as npc_on_death_callback above.
-	if not who or not (IsStalker(who) or IsMonster(who)) or not who:alive() then
+	-- A hit source can be the player CActor, NPC or monster. Anomaly/zone
+	-- objects are excluded before calling :alive().
+	local is_actor = who and db.actor and who:id() == db.actor:id()
+	if not who or not (is_actor or IsStalker(who) or IsMonster(who)) or not who:alive() then
 		return
 	end
 
