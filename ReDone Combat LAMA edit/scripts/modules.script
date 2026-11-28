@@ -126,6 +126,11 @@ LoadScheme("redone_ai_weapons",		"redone_ai_weapons",	stype_stalker)
 LoadScheme("redone_ai_injured",		"redone_ai_injured",	stype_stalker)
 LoadScheme("demonized_molotov_binder",	"demonized_molotov_binder",	stype_stalker)
 LoadScheme("xr_eat_medkit",		"xr_eat_medkit",	stype_stalker)
+LoadScheme("xr_effects_goodwill_patch", "xr_effects_goodwill_patch", stype_stalker)
+LoadScheme("zzz_invalid_vertex_fix", "zzz_invalid_vertex_fix", stype_stalker)
+LoadScheme("cover_callback_patch", "cover_callback_patch", stype_stalker)
+LoadScheme("zzz_alife_release_fix", "zzz_alife_release_fix", stype_stalker)
+LoadScheme("z_dyn_news_isactor_compat", "z_dyn_news_isactor_compat", stype_stalker)
 ----------------------------------------------------------------------
 function on_game_start()
 	for scheme,filename in pairs(_G.schemes) do

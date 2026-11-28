@@ -3,12 +3,12 @@
 -- Detects alife server objects whose world position falls outside their home
 -- level's CLevelGraph nav bounds, causing:
 --   {@ } --- Invalid position for CLevelGraph::vertex_id specified: [...]
--- Releases offenders (+ full squad) to free pop-cap slots.
+-- Reports suspicious objects; release is disabled by default and never expands to a full squad.
 --
 -- NOTE: the {@ } errors at level load happen in CALifeStorageManager::load
 -- (C++), before any Lua runs.  They reflect the PREVIOUS save state and will
 -- stop appearing for cleaned objects on the NEXT load after a save.
--- This script cannot prevent those errors — it can only remove the cause.
+-- With CFG_DRY_RUN=true this script only reports candidates; it does not repair or release them.
 --
 -- Runs deferred (CFG_DELAY_SEC) after actor_on_first_update.
 -- Resets on level transition so every level is scanned on first visit.
@@ -17,7 +17,7 @@
 -- ============================================================
 -- Config
 -- ============================================================
-local CFG_DRY_RUN    = false   -- true = log only, never release
+local CFG_DRY_RUN    = true    -- safe default: log only, never release
 local CFG_DELAY_SEC  = 5       -- seconds after first_update before scan
 local BBOX_PAD_XZ    = 300     -- nav mesh extends beyond game vertex coverage
 local BBOX_PAD_Y     = 150
@@ -32,6 +32,9 @@ local MAX_U16 = 65535        -- u16(-1): invalid group / secondary sentinel
 -- ============================================================
 -- State
 -- ============================================================
+_G.zzz_invalid_vertex_fix = _G.zzz_invalid_vertex_fix or {}
+local zzz_invalid_vertex_fix = _G.zzz_invalid_vertex_fix
+
 local ran_this_level       = false
 local level_graph_cache    = nil
 local level_bbox_cache     = {}     -- [level_id] = bbox | false
@@ -229,8 +232,7 @@ local function do_fix()
 
     level_graph_cache = nil  -- refresh for this run
 
-    local bad    = {}   -- [id] = sec_string
-    local squads = {}   -- [squad_id] = true
+    local bad    = {}   -- [id] = sec_string; only individually flagged objects
     local n_skip = 0
 
     -- --------------------------------------------------------
@@ -276,39 +278,12 @@ local function do_fix()
 
         bad[se.id] = sec
 
-        local grp = se.group_id
-        if grp and grp ~= 0 and grp ~= MAX_U16 and grp ~= MAX_U32 then
-            squads[grp] = true
-        end
     end)
 
-    -- --------------------------------------------------------
-    -- Pass 2: expand affected squads
-    -- --------------------------------------------------------
-    for squad_id in pairs(squads) do
-        local se_squad = sim:object(squad_id)
-        if se_squad then
-            pcall(function()
-                for member in se_squad:squad_members() do
-                    if member and member.id and not bad[member.id] then
-                        local sec2 = ""
-                        pcall(function() sec2 = member:section_name() end)
-                        log("  +member id=" .. tostring(member.id)
-                            .. " (squad " .. tostring(squad_id) .. ") " .. sec2)
-                        bad[member.id] = sec2
-                    end
-                end
-            end)
-            if not bad[squad_id] then
-                local sec3 = ""
-                pcall(function() sec3 = se_squad:section_name() end)
-                bad[squad_id] = sec3
-            end
-        end
-    end
+    -- Only objects explicitly identified in Pass 1 are eligible below.
 
     -- --------------------------------------------------------
-    -- Pass 3: release — members before squad shells
+    -- Pass 2: release individually flagged objects only
     -- --------------------------------------------------------
     local members_first = {}
     local shells_last   = {}
@@ -345,7 +320,7 @@ local function do_fix()
     for _, e in ipairs(members_first) do try_release(e.id, e.sec) end
     for _, e in ipairs(shells_last)   do try_release(e.id, e.sec) end
 
-    log("done. released=" .. tostring(n_ok)
+    log("done. processed=" .. tostring(n_ok)
         .. " failed=" .. tostring(n_fail)
         .. " skipped=" .. tostring(n_skip)
         .. " dry=" .. tostring(CFG_DRY_RUN))
@@ -368,7 +343,7 @@ local function on_level_changing()
     level_graph_cache = nil
 end
 
-function on_game_start()
+function zzz_invalid_vertex_fix.on_game_start()
     build_safe_clsids()
     RegisterScriptCallback("actor_on_first_update", on_first_update)
     RegisterScriptCallback("on_level_changing",     on_level_changing)

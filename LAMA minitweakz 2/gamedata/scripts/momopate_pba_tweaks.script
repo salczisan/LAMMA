@@ -1,8 +1,8 @@
 local CreateTimeEvent = demonized_time_events.CreateTimeEvent
 local RemoveTimeEvent = demonized_time_events.RemoveTimeEvent
 
-s_event = perk_based_artefacts.add_simple_timed_effect
-n_event = perk_based_artefacts.add_timed_effect
+local s_event = perk_based_artefacts.add_simple_timed_effect
+local n_event = perk_based_artefacts.add_timed_effect
 
 local random = math.random
 local get_safe_sound_object = xr_sound.get_safe_sound_object
@@ -438,15 +438,6 @@ perk_based_artefacts.artefact_props.af_repei =
 	end)(),
 
 	on_before_hit = function(self, actor, artefact, artefact_count, artefact_ids, artefact_names, npc, s_hit, bone_id, flags)
-		wpn = level.object_by_id(s_hit.weapon_id)
-		sec = wpn:section()
-		
-		local wpn_id = wpn:id()
-		local ammo_type_number = wpn:get_ammo_type()
-		local ammo_list = utils_item.get_ammo(sec, wpn_id)
-		local ammo_section = ammo_list[ammo_type_number+1]
-		
-		local pellet_count = SYS_GetParam(2, ammo_section, "buck_shot") or 1
 
 		local hit_k = self.hit_coeff
 		
@@ -545,74 +536,80 @@ end
 
 perk_based_artefacts.artefact_props.af_kogot.on_death =
 	function(self, actor, artefact, artefact_count, artefact_ids, artefact_names, monster, who, last_monster_hit, last_monster_hit_bone_index)
-		-- Bezpiecznik:
 		if not (monster and monster.id and monster:id()) then return end
 
+		-- Cache all monster data before a possible ALife release.
 		local monster_id = monster:id()
-		local monster_position = monster:position()
-		local monster_direction = monster:direction()
+		local source_position = monster:position()
+		local source_direction = monster:direction()
+		local monster_position = vector():set(source_position.x, source_position.y, source_position.z)
+		local monster_direction = vector():set(source_direction.x, source_direction.y, source_direction.z)
 		local monster_level_vertex_id = monster:level_vertex_id()
 		local monster_game_vertex_id = monster:game_vertex_id()
 
+		local ok_meta, monster_cls, monster_kind = pcall(get_monster_clsid_and_kind, monster)
+		if not ok_meta then return end
+		local monster_meat = self.monster_to_meat[monster_kind] or self.monster_to_meat[monster_cls]
+		local can_spawn_meat = last_monster_hit
+			and self.valid_hits[last_monster_hit.type]
+			and monster_meat
+
 		local af_lucifer = perk_based_artefacts.artefact_props.af_lucifer
 		local lucifer_bonus = math.max(1 - normalize(af_lucifer.condition, 0, 0.5), 0)
-		lucifer_bonus = lucifer_bonus * lucifer_bonus -- Squared chance to have less proc on better condition
+		lucifer_bonus = lucifer_bonus * lucifer_bonus
+		local should_release_monster = af_lucifer:check_lucifer()
+			and self.dice_roll < lucifer_bonus
 
-		local gibs
-
-		if af_lucifer:check_lucifer() and self.dice_roll < lucifer_bonus then
-			--trace("Overpowered Claw, dice_roll %s, chance %s", self.dice_roll, lucifer_bonus)
-			local sim = alife()
-			sim:release(sim:object(monster_id))
-
+		if should_release_monster then
 			local snd = get_safe_sound_object("perk_based_artefacts\\BARADD" .. random(3, 5))
-			snd:play_at_pos(monster, monster_position, 0, sound_object.s3d)
-			snd.volume = 0.5
-			snd.frequency = random_float(0.95, 1.05)
+			if snd then
+				snd:play_at_pos(monster, monster_position, 0, sound_object.s3d)
+				snd.volume = 0.5
+				snd.frequency = random_float(0.95, 1.05)
+			end
 
 			snd = get_safe_sound_object("perk_based_artefacts\\DSTELEPT")
-			snd:play_at_pos(monster, monster_position, 0, sound_object.s3d)
-			snd.volume = 0.25
-			snd.frequency = random_float(0.95, 1.05)
-
-			gibs = particles_object("_samples_particles_\\pux_vivert")
-			if gibs then
-				gibs:play_at_pos(monster_position)
+			if snd then
+				snd:play_at_pos(monster, monster_position, 0, sound_object.s3d)
+				snd.volume = 0.25
+				snd.frequency = random_float(0.95, 1.05)
 			end
+
+			local gibs = particles_object("_samples_particles_\\pux_vivert")
+			if gibs then gibs:play_at_pos(monster_position) end
 
 			gibs = particles_object("static\\zharka_static")
-			if gibs then
-				gibs:play_at_pos(monster_position)
-			end
+			if gibs then gibs:play_at_pos(monster_position) end
 
+			-- Release only after effects that need the game-object userdata.
+			local sim = alife()
+			local monster_se = sim and sim:object(monster_id)
+			if sim and monster_se then
+				local ok_release, release_error = pcall(function() sim:release(monster_se) end)
+				if not ok_release then
+					printf("![momopate_pba_tweaks] failed to release monster %s: %s", tostring(monster_id), tostring(release_error))
+				end
+			end
 			af_lucifer:change_condition(0.01)
 		end
 
-		local monster_cls, monster_kind = get_monster_clsid_and_kind(monster)
-		local monster_meat = self.monster_to_meat[monster_kind] or self.monster_to_meat[monster_cls]
-		if not (last_monster_hit and self.valid_hits[last_monster_hit.type] and monster_meat) then
-			--trace("Claw not triggered")
-			return
-		end
+		if not can_spawn_meat then return end
 
 		local function spawn_meat()
-			local meat_position = monster:position()
-			local meat_direction = monster:direction()
+			-- Use cached vectors: the monster may already have been released.
+			local meat_position = vector():set(monster_position.x, monster_position.y, monster_position.z)
+			local meat_direction = vector():set(monster_direction.x, monster_direction.y, monster_direction.z)
 			meat_direction = vector_rotate_y(meat_direction, random(-180, 180))
 			meat_position.x = meat_position.x + meat_direction.x * random_float(0.5, 0.7)
 			meat_position.y = meat_position.y + meat_direction.y + 1
 			meat_position.z = meat_position.z + meat_direction.z * random_float(0.5, 0.7)
-			local meat_item = alife_create_item(monster_meat, {meat_position, monster_level_vertex_id, monster_game_vertex_id, nil})
+			alife_create_item(monster_meat, {meat_position, monster_level_vertex_id, monster_game_vertex_id, nil})
 		end
 
-		for i = 1, artefact_count do
-			spawn_meat()
-		end
+		for i = 1, artefact_count do spawn_meat() end
 
 		if af_lucifer:check_lucifer() and self.dice_roll < lucifer_bonus then
-			for i = 1, 5 do
-				spawn_meat()
-			end
+			for i = 1, 5 do spawn_meat() end
 		end
 	end
 

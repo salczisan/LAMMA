@@ -4,17 +4,20 @@
 	modified_by: 
 --]]
 
---------------------
-evaid = 90005
-actid = 90005
---------------------
+_G.xr_gather_items = _G.xr_gather_items or {}
+local xr_gather_items = _G.xr_gather_items
+
+local evaid = 90005
+local actid = 90005
+xr_gather_items.evaid = evaid
+xr_gather_items.actid = actid
 
 --------------------
 local level = level
 local alife = alife
 --------------------
 
-local Items
+local Items = {}
 local Enable
 local StateWalk
 local StateRun
@@ -22,6 +25,9 @@ local RunDist
 local MaxDetectDistance
 local UseCorpseLootTable
 local LootTable
+local ArtifactDectection
+local ArtifactSearchTimer
+local ArtifactCommunities
 
 ------------------------------------------
 -- Localized Functions
@@ -108,7 +114,7 @@ end
 ---------------------------------------
 -- Register Callbacks
 ---------------------------------------
-function on_game_start()
+function xr_gather_items.on_game_start()
 	local ini = ini_file("ai_tweaks\\xr_gather_items.ltx")
 	Enable = ini:r_bool_ex("settings","enable",false)
 
@@ -131,7 +137,7 @@ function on_game_start()
 end
 
 
-function gather_item(npc)
+function xr_gather_items.gather_item(npc)
 	if not (db.actor) then 
 		return 
 	end
@@ -445,7 +451,7 @@ local function execute_gather_item(npc,self)
 		self.st.__stimer = not self.st.__stimer and time_global() + 15000 or self.st.__stimer
 		if (time_global() > self.st.__stimer) then
 			self.st.__stimer = nil
-			gather_item(npc)
+			xr_gather_items.gather_item(npc)
 		end
 		return
 	end
@@ -572,11 +578,11 @@ end
 ----------------------------------------------------------------------------------------------------------------------
 -- BINDER
 ----------------------------------------------------------------------------------------------------------------------
-function setup_generic_scheme(npc,ini,scheme,section,stype,temp)
+function xr_gather_items.setup_generic_scheme(npc,ini,scheme,section,stype,temp)
 	local st = xr_logic.assign_storage_and_bind(npc, ini,"gather_items","gather_items",temp)
 end
 
-function add_to_binder(npc,ini,scheme,section,st,temp)
+function xr_gather_items.add_to_binder(npc,ini,scheme,section,st,temp)
 	if not npc then return end
 	local manager = npc:motivation_action_manager()
 	if not manager then return end
@@ -610,7 +616,7 @@ function add_to_binder(npc,ini,scheme,section,st,temp)
 	manager:add_action(actid, temp.action)
 end
 
-function configure_actions(npc,ini,scheme,section,stype,temp)
+function xr_gather_items.configure_actions(npc,ini,scheme,section,stype,temp)
 	if not npc then return end
 	local manager = npc:motivation_action_manager()
 	if not manager or not temp.action then return end
@@ -639,7 +645,7 @@ function configure_actions(npc,ini,scheme,section,stype,temp)
 	end	
 end 
 
-function reset_generic_scheme(npc,scheme,section,stype,st)
+function xr_gather_items.reset_generic_scheme(npc,scheme,section,stype,st)
 	if not (st.gather_items) then
 		printf("st.gather_items is nil! %s",npc and npc:name())
 		return 
@@ -657,12 +663,12 @@ function reset_generic_scheme(npc,scheme,section,stype,st)
 	st.gather_items.gather_artefact_items_enabled = xr_logic.parse_condlist(npc, section, "gather_artefact_items_enabled",st.ini:r_string_ex(section,"gather_artefact_items_enabled") or "true")
 end
 
-function npc_add_precondition(action)
+function xr_gather_items.npc_add_precondition(action)
 	if not action then return end
 	action:add_precondition(world_property(evaid,false))
 end
 
-function is_under_gather_items(npc)
+function xr_gather_items.is_under_gather_items(npc)
 	local mgr = npc:motivation_action_manager()
 
 	if not mgr or not mgr:initialized() then

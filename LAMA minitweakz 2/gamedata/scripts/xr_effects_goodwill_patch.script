@@ -1,8 +1,15 @@
 -- xr_effects_goodwill_patch.script
 -- Registers complete_task_inc_goodwill into xr_effects if missing.
--- Drop into gamedata/scripts/ -- no other files need modification.
+-- Registered as a utility module by ReDone's central modules.script dispatcher.
+
+_G.xr_effects_goodwill_patch = _G.xr_effects_goodwill_patch or {}
+local xr_effects_goodwill_patch = _G.xr_effects_goodwill_patch
 
 local function install()
+    if type(xr_effects) ~= "table" then
+        printf("![xr_effects_goodwill_patch] xr_effects is not initialized; patch skipped")
+        return
+    end
     if xr_effects.complete_task_inc_goodwill then
         return  -- already defined by another mod, don't overwrite
     end
@@ -23,9 +30,18 @@ local function install()
 
         -- relation_registry.change_community_goodwill is the standard Anomaly call
         -- it takes (community_string, object_id, delta)
-        local actor_id = db.actor and db.actor:id()
+        local actor_id
+        if db and db.actor then
+            local ok, id = pcall(function() return db.actor:id() end)
+            if ok then actor_id = id end
+        end
         if not actor_id then
             printf("![xr_effects_goodwill_patch] complete_task_inc_goodwill: actor not ready")
+            return
+        end
+
+        if not (relation_registry and type(relation_registry.change_community_goodwill) == "function") then
+            printf("![xr_effects_goodwill_patch] relation_registry API is unavailable")
             return
         end
 
@@ -38,6 +54,6 @@ local function install()
 end
 
 -- on_game_start is the safe early hook for xr_effects patching
-function on_game_start()
+function xr_effects_goodwill_patch.on_game_start()
     install()
 end
