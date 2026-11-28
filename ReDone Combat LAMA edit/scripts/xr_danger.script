@@ -4,8 +4,8 @@
 	modified_by:
 --]]
 
-evaid = 188113
-actid = 188113
+local evaid = 188113
+local actid = 188113
 
 local alife, math_random, tonumber = alife, math.random, tonumber
 --------------------
@@ -116,8 +116,7 @@ local function get_danger_by_id(id)
 		return db.actor
 	end
 
-	-- Resolve an online game_object; do not assume storage.object exposes
-	-- game_object methods on every engine callback path.
+	-- Resolve an online game_object; storage.object can be a CScriptEntity.
 	return level.object_by_id(id)
 end
 
@@ -969,15 +968,13 @@ end
 -- similarly dispatches setup_generic_scheme/add_to_binder/configure_actions/
 -- reset_generic_scheme below as xr_danger.method(...). All 5 were bare
 -- globals, colliding with the identically-named functions in many other
--- files. Also exposing "actid" (defined at the top of this file as a bare
--- global, line 8) as xr_danger.actid - axr_fight_from_cover.script and
--- axr_stalker_panic.script both read "xr_danger.actid" to build their own
--- action-precondition list, which threw the same nil-index error. None of
--- the functions below are called bare anywhere in this file, so renaming
--- (not aliasing) is safe; actid is a plain number so it's just exposed
--- directly.
+-- files. The action/evaluator IDs are local to this scheme and exported
+-- through xr_danger for other generic schemes that add their preconditions.
+-- None of the functions below are called bare anywhere in this file, so
+-- renaming (not aliasing) is safe.
 xr_danger = xr_danger or {}
 xr_danger.actid = actid
+xr_danger.evaid = evaid
 
 function xr_danger.on_game_start()
 	on_option_change()
