@@ -1,3 +1,5 @@
+demonized_molotov_binder = demonized_molotov_binder or {}
+
 -- Binder for Molotov
 -- Generally can be used for any throwable that requires custom code for collision and damage
 
@@ -496,7 +498,7 @@ assert(AddScriptCallback, "Anomaly 1.5.2 is required for demonized_molotov_binde
 AddScriptCallback("on_molotov_init")
 AddScriptCallback("on_molotov_fused_update")
 AddScriptCallback("on_molotov_destroy")
-function on_game_start()
+function demonized_molotov_binder.on_game_start()
     if give_molotov_on_start then RegisterScriptCallback("actor_on_first_update", give_molotov) end
     RegisterScriptCallback("actor_on_weapon_fired", actor_on_weapon_fired)
 end

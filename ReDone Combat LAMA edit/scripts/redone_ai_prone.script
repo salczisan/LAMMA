@@ -2,8 +2,12 @@
 	RE:DONE COMBAT AI - PRONE GENERIC GOAP 
 ------------------------------------------------------------------------------------------------------------]]
 
-actid = 188191
-evaid = 188191
+local actid = 188191
+local evaid = 188191
+
+redone_ai_prone = redone_ai_prone or {}
+redone_ai_prone.actid = actid
+redone_ai_prone.evaid = evaid
 
 local db = db
 local level = level
@@ -441,11 +445,11 @@ end
 -------------------------------------------------------------------------------------
 -- GENERIC SCHEME BINDER
 -------------------------------------------------------------------------------------
-function setup_generic_scheme(npc, ini, scheme, section, stype, temp)
+function redone_ai_prone.setup_generic_scheme(npc, ini, scheme, section, stype, temp)
 	xr_logic.assign_storage_and_bind(npc, ini, scheme, section, temp)
 end
 
-function add_to_binder(npc, ini, scheme, section, storage, temp)
+function redone_ai_prone.add_to_binder(npc, ini, scheme, section, storage, temp)
 	if not npc then
 		return
 	end
@@ -488,7 +492,7 @@ end
 -------------------------------------------------------------------------------------
 -- CONFIGURE ACTIONS
 -------------------------------------------------------------------------------------
-function configure_actions(npc, ini, scheme, section, stype, temp)
+function redone_ai_prone.configure_actions(npc, ini, scheme, section, stype, temp)
 	if not npc or not temp.action then
 		return
 	end
@@ -533,7 +537,7 @@ function configure_actions(npc, ini, scheme, section, stype, temp)
 	end
 end
 
-function disable_generic_scheme(npc, scheme, stype)
+function redone_ai_prone.disable_generic_scheme(npc, scheme, stype)
 	local storage = db.storage[npc:id()][scheme]
 	if storage then
 		storage.enabled = false
@@ -548,13 +552,13 @@ function disable_generic_scheme(npc, scheme, stype)
 	end
 end
 
-function npc_add_precondition(action)
+function redone_ai_prone.npc_add_precondition(action)
 	if action then
 		action:add_precondition(world_property(evaid, false))
 	end
 end
 
-function on_game_start()
+function redone_ai_prone.on_game_start()
 	if initialized then
 		return
 	end

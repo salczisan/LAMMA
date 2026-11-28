@@ -4,8 +4,8 @@
 	modified_by:
 --]]
 
-evaid = 188113
-actid = 188113
+local evaid = 188113
+local actid = 188113
 
 local alife, math_random, tonumber = alife, math.random, tonumber
 --------------------
@@ -84,6 +84,7 @@ end
 -----------------------------------------------------------------------------
 local function get_danger_name(best_danger)
 	local best_danger_object = best_danger:object()
+	local danger_source_object = best_danger_object
 	local bd_type = best_danger:type()
 
 	if bd_type ~= danger_object.grenade and best_danger:dependent_object() ~= nil then
@@ -107,24 +108,35 @@ function get_danger_time(danger,npc)
 end
 
 local function get_danger_by_id(id)
-	if not id then
+	if id == nil then
 		return nil
 	end
 
-	return (db.storage[id] and db.storage[id].object) or level.object_by_id(id)
+	-- The actor has ID 0 and is not stored in db.storage[0].
+	if db.actor and id == db.actor:id() then
+		return db.actor
+	end
+
+	-- Resolve an online game_object; storage.object can be a CScriptEntity.
+	return level.object_by_id(id)
 end
 
 local function get_valid_danger(npc, enemy)
-	if not enemy or not enemy:alive() then
+	if not enemy then
 		return false
 	end
 
-	if not enemy:clsid() then
-		return false
+	-- IsStalker() tests CAI_Stalker, not the player CActor. Allow the actor
+	-- explicitly so id 0 can pass through the hit/memory danger path.
+	local is_actor = db.actor and enemy:id() == db.actor:id()
+	if not is_actor then
+		local cls = enemy:clsid()
+		if not cls or not (IsStalker(nil, cls) or IsMonster(nil, cls)) then
+			return false
+		end
 	end
 
-	local cls = enemy:clsid()
-	if not (IsStalker(nil, cls) or IsMonster(nil, cls)) then
+	if not enemy:alive() then
 		return false
 	end
 
@@ -205,8 +217,9 @@ local function get_danger_object(npc)
 				local eid = enemy_obj and enemy_obj:id()
 				local enemy = get_danger_by_id(eid)
 				if enemy and enemy:id() ~= npc:id() then
-					local cls = enemy:clsid()
-					if cls and (IsStalker(nil, cls) or IsMonster(nil, cls)) then
+					local is_actor = db.actor and enemy:id() == db.actor:id()
+					local cls = not is_actor and enemy:clsid()
+					if is_actor or (cls and (IsStalker(nil, cls) or IsMonster(nil, cls))) then
 						if enemy:alive() and get_valid_danger(npc, enemy) then
 							local dist = npc:position():distance_to_sqr(enemy:position())
 							if dist < best_dist then
@@ -319,7 +332,7 @@ local function npc_on_update(npc)
 
 	local danger = npc:best_danger()
 	if not danger then
-		local enemy = st.enemy_id and level.object_by_id(st.enemy_id)
+		local enemy = st.enemy_id and get_danger_by_id(st.enemy_id)
 
 		if not enemy or not enemy:alive() then
 			return false
@@ -327,7 +340,7 @@ local function npc_on_update(npc)
 	end
 
 	local enemy_id = st.enemy_id
-	local enemy = enemy_id and level.object_by_id(enemy_id)
+	local enemy = enemy_id and get_danger_by_id(enemy_id)
 	if enemy_id and (not enemy or not enemy:alive()) then
 		st.enemy_id = nil
 	end
@@ -669,19 +682,16 @@ local function npc_on_death_callback(npc, who)
 		los_cache[npc:id()] = nil
 	end
 
-	if not npc or not npc:alive() then
+	if not npc then
 		return
 	end
 
-	-- FIX: was "if not who or not who:alive() then" - missing the
-	-- "IsStalker(who) or IsMonster(who)" guard used everywhere else in this
-	-- file (lines 423, 464, 503, 542, 591, 652) before calling who:alive().
-	-- "who" here is whatever caused the death/hit, which can be a zone or
-	-- anomaly entity (e.g. "zone_mine_gravitational_average") that doesn't
-	-- implement :alive() at all - calling it on those logged
-	-- "cannot access class member Alive!" every time an anomaly killed or hit
-	-- an NPC.
-	if not who or not (IsStalker(who) or IsMonster(who)) or not who:alive() then
+	-- The victim is already in its death callback; do not require :alive()
+	-- here or the killer's last position can never be stored after death.
+	-- "who" can be an anomaly/zone, so validate its entity class before :alive().
+	-- The player is a CActor, not a CAI_Stalker, and must be allowed explicitly.
+	local is_actor = who and db.actor and who:id() == db.actor:id()
+	if not who or not (is_actor or IsStalker(who) or IsMonster(who)) or not who:alive() then
 		return
 	end
 
@@ -700,8 +710,10 @@ local function npc_on_hit_callback(npc, amount, local_direction, who, bone_index
 		return
 	end
 
-	-- FIX: same missing guard as npc_on_death_callback above.
-	if not who or not (IsStalker(who) or IsMonster(who)) or not who:alive() then
+	-- A hit source can be the player CActor, NPC or monster. Anomaly/zone
+	-- objects are excluded before calling :alive().
+	local is_actor = who and db.actor and who:id() == db.actor:id()
+	if not who or not (is_actor or IsStalker(who) or IsMonster(who)) or not who:alive() then
 		return
 	end
 
@@ -745,6 +757,7 @@ local function danger_in_radius(npc,best_danger,bd_type)
 			or best_danger:object() and best_danger:object():position() or best_danger:position()
 		if not npc_pos or not danger_pos then
 			print("WARNING: NPC or danger has no position! npc=" .. tostring(npc) .. " danger=" .. tostring(best_danger))
+			return false
 		end
 
 		local dist_sqr = danger_pos:distance_to_sqr(npc_pos)
@@ -849,7 +862,7 @@ local function is_danger(npc,best_danger,script)
 				return false
 			end
 
-			local killer = db.storage[corpse_st.death_by_id] and db.storage[corpse_st.death_by_id].object
+			local killer = get_danger_by_id(corpse_st.death_by_id)
 			if not (killer and (IsMonster(killer) or IsStalker(killer)) and killer:alive() and npc:relation(killer) > 0 and character_community(killer) ~= character_community(npc)) then
 				return false
 			end
@@ -889,7 +902,11 @@ local function is_danger(npc,best_danger,script)
 				return false
 			end
 		else
-			if not (best_danger_object and (IsMonster(best_danger_object) or IsStalker(best_danger_object)) and ((best_danger:object():id() == db.actor:id()) or npc:relation(best_danger_object) >= 2)) then
+			local from_actor = danger_source_object and db.actor
+				and danger_source_object:id() == db.actor:id()
+			local hostile_entity = best_danger_object
+				and (IsMonster(best_danger_object) or IsStalker(best_danger_object))
+			if not (from_actor or (hostile_entity and npc:relation(best_danger_object) >= 2)) then
 				return false
 			end
 		end
@@ -963,15 +980,13 @@ end
 -- similarly dispatches setup_generic_scheme/add_to_binder/configure_actions/
 -- reset_generic_scheme below as xr_danger.method(...). All 5 were bare
 -- globals, colliding with the identically-named functions in many other
--- files. Also exposing "actid" (defined at the top of this file as a bare
--- global, line 8) as xr_danger.actid - axr_fight_from_cover.script and
--- axr_stalker_panic.script both read "xr_danger.actid" to build their own
--- action-precondition list, which threw the same nil-index error. None of
--- the functions below are called bare anywhere in this file, so renaming
--- (not aliasing) is safe; actid is a plain number so it's just exposed
--- directly.
+-- files. The action/evaluator IDs are local to this scheme and exported
+-- through xr_danger for other generic schemes that add their preconditions.
+-- None of the functions below are called bare anywhere in this file, so
+-- renaming (not aliasing) is safe.
 xr_danger = xr_danger or {}
 xr_danger.actid = actid
+xr_danger.evaid = evaid
 
 function xr_danger.on_game_start()
 	on_option_change()
@@ -1103,12 +1118,25 @@ local function script_action_danger_scripted(npc,st)
 	local id = npc:id()
 	-- MT fix (Part C): when the danger source is the actor, db.storage[AC_ID] is nil,
 	-- so resolve to db.actor directly so the NPC tracks the player instead of a stale point.
-	local bdo = (script_danger[id].id == AC_ID and db.actor)
-		or (script_danger[id].id and db.storage[script_danger[id].id] and db.storage[script_danger[id].id].object)
+	local bdo = get_danger_by_id(script_danger[id].id)
 
 	local bdo_pos = script_danger[id].position
-	local dist = bdo_pos and npc:position():distance_to_sqr(bdo_pos)
-	local who_dist = bdo and bdo:position():distance_to_sqr(bdo_pos)
+	local target_pos = bdo_pos
+	local target_visible = bdo and has_los(npc, bdo) or false
+
+	if bdo then
+		if target_visible then
+			target_pos = bdo:position()
+		else
+			local memory_time = npc:memory_time(bdo)
+			if memory_time and memory_time > 0 then
+				target_pos = npc:memory_position(bdo) or bdo_pos
+			end
+		end
+	end
+
+	local dist = target_pos and npc:position():distance_to_sqr(target_pos)
+	local who_dist = target_pos and bdo_pos and target_pos:distance_to_sqr(bdo_pos)
 
 	local tg = time_global()
 
@@ -1138,12 +1166,12 @@ local function script_action_danger_scripted(npc,st)
 	end]]--
 
 	if (st.stage == 1) then
-		local enemy_pos = bdo and bdo:position() or bdo_pos or npc:position()
+		local enemy_pos = target_pos or bdo_pos or npc:position()
 		local new_vid = redone_ai_combat.get_combat_movement(npc, enemy_pos)
 		if not (new_vid) then
 			new_vid = random_choice(
 				utils_obj.try_to_strafe(npc),
-				utils_obj.try_to_strafe_behind_enemy(npc, bdo or nil, npc:level_vertex_id()),
+				utils_obj.try_to_strafe_behind_enemy(npc, target_visible and bdo or nil, npc:level_vertex_id()),
 				utils_obj.try_go_cover(npc, enemy_pos),
 				utils_obj.try_go_cover_backward(npc, enemy_pos, 25),
 				utils_obj.try_go_backward(npc, 15)
@@ -1186,7 +1214,7 @@ local function script_action_danger_scripted(npc,st)
 			local sm = db.storage[npc:id()].state_mgr
 			if (sm and sm.target_state ~= "assault") then
 				npc:clear_animations()
-				sm:set_state("assault",nil,nil,{look_position = who_dist and who_dist < 22500 and bdo and bdo:position() or bdo_pos}, {fast_set = true})
+				sm:set_state("assault",nil,nil,{look_position = who_dist and who_dist < 22500 and target_pos or bdo_pos}, {fast_set = true})
 				sm.animation:set_state(nil, true)
 				sm.animation:set_control()
 				sm.animstate:set_state(nil, true)
@@ -1196,7 +1224,7 @@ local function script_action_danger_scripted(npc,st)
 			return
 		end
 
-		state_mgr.set_state(npc,"threat_danger",nil,nil,{look_position = who_dist and who_dist < 22500 and bdo and bdo:position() or bdo_pos},{fast_set = true})
+		state_mgr.set_state(npc,"threat_danger",nil,nil,{look_position = who_dist and who_dist < 22500 and target_pos or bdo_pos},{fast_set = true})
 	elseif (st.stage == 2) then
 		if (npc:level_vertex_id() == st.lvid) then
 			local tg = time_global()
@@ -1205,11 +1233,11 @@ local function script_action_danger_scripted(npc,st)
 				st.stage = 1
 				return
 			end
-			state_mgr.set_state(npc,"threat_danger",nil,nil,{look_position = who_dist and who_dist < 22500 and bdo and bdo:position() or bdo_pos},{fast_set = true})
+			state_mgr.set_state(npc,"threat_danger",nil,nil,{look_position = who_dist and who_dist < 22500 and target_pos or bdo_pos},{fast_set = true})
 			return
 		end
 
-		state_mgr.set_state(npc,"assault",nil,nil,{look_position = who_dist and who_dist < 22500 and bdo and bdo:position() or bdo_pos},{fast_set = true})
+		state_mgr.set_state(npc,"assault",nil,nil,{look_position = who_dist and who_dist < 22500 and target_pos or bdo_pos},{fast_set = true})
 		utils_obj.send_to_nearest_accessible_vertex(npc,st.lvid)
 	end
 end
@@ -1332,7 +1360,7 @@ local function script_action_danger_corpse(npc,st,bd,best_danger_object,dependen
 	local bdo = best_danger_object or dependent_object
 
 	local dst = db.storage[bdo:id()]
-	local killer = dependent_object or dst and dst.death_by_id and (db.storage[dst.death_by_id] and db.storage[dst.death_by_id].object or level.object_by_id(dst.death_by_id))
+	local killer = dependent_object or (dst and dst.death_by_id and get_danger_by_id(dst.death_by_id))
 
 	-- force hostile to killer
 	if (st.stage >= 4 and killer and killer:id() == AC_ID and killer:alive() and npc:relation(killer) < game_object.enemy and npc:see(killer)) then

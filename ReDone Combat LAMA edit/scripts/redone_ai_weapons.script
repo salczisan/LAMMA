@@ -1,3 +1,5 @@
+redone_ai_weapons = redone_ai_weapons or {}
+
 --[[----------------------------------------------------------------------------------------------------
 	RE:DONE Combat AI - Dynamic NPC weapon selection
 ------------------------------------------------------------------------------------------------------]]
@@ -219,6 +221,6 @@ local function npc_on_choose_weapon(npc, cur_wpn, flags)
 	end
 end
 
-function on_game_start()
+function redone_ai_weapons.on_game_start()
 	RegisterScriptCallback("npc_on_choose_weapon", npc_on_choose_weapon)
 end

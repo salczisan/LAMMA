@@ -1,7 +1,7 @@
 -- Scheme Module manager
 -- by Alundaio
 
--- Типы схем:
+-- Г’ГЁГЇГ» Г±ГµГҐГ¬:
 stype_stalker		= 0
 stype_mobile		= 1
 stype_item		= 2
@@ -10,7 +10,7 @@ stype_restrictor	= 4
 stype_trader		= 5
 
 ----------------------------------------------------------------------
--- Загрузка схем:
+-- Г‡Г ГЈГ°ГіГ§ГЄГ  Г±ГµГҐГ¬:
 ----------------------------------------------------------------------
 -- Generic Schemes
 LoadScheme("xr_meet",			"meet",			stype_stalker)
@@ -32,8 +32,10 @@ LoadScheme("xrs_facer",			"facer",		stype_stalker)
 LoadScheme("xrs_kill_wounded", 		"kill_wounded",		stype_stalker)
 --LoadScheme("axr_anomaly_planner",	"evade_anom",		stype_stalker) --do not exist
 LoadScheme("demonized_stalker_aoe_panic","stalker_aoe_panic",	stype_stalker) --added
+LoadScheme("redone_ai_healing",		"redone_ai_healing",	stype_stalker)
+LoadScheme("redone_ai_prone",		"redone_ai_prone",	stype_stalker)
 ----------------------------------------------------------------------
--- Загрузка модулей сталкеров:
+-- Г‡Г ГЈГ°ГіГ§ГЄГ  Г¬Г®Г¤ГіГ«ГҐГ© Г±ГІГ Г«ГЄГҐГ°Г®Гў:
 ----------------------------------------------------------------------
 LoadScheme("xr_walker",			"walker",		stype_stalker)
 LoadScheme("xr_remark",			"remark",		stype_stalker)
@@ -53,7 +55,7 @@ LoadScheme("xr_companion",		"companion",		stype_stalker)
 LoadScheme("xr_animpoint",		"animpoint",		stype_stalker)
 LoadScheme("xr_reach_task",		"reach_task",		stype_stalker)
 ----------------------------------------------------------------------
--- Загрузка модулей монстров:
+-- Г‡Г ГЈГ°ГіГ§ГЄГ  Г¬Г®Г¤ГіГ«ГҐГ© Г¬Г®Г­Г±ГІГ°Г®Гў:
 ----------------------------------------------------------------------
 LoadScheme("mob_remark",		"mob_remark",		stype_mobile)
 LoadScheme("mob_walker",		"mob_walker",		stype_mobile)
@@ -62,12 +64,12 @@ LoadScheme("mob_death",			"mob_death",		stype_mobile)
 LoadScheme("mob_jump",			"mob_jump",		stype_mobile)
 LoadScheme("mob_home",			"mob_home",		stype_mobile)
 ----------------------------------------------------------------------
--- Загрузка модулей Торговца
+-- Г‡Г ГЈГ°ГіГ§ГЄГ  Г¬Г®Г¤ГіГ«ГҐГ© Г’Г®Г°ГЈГ®ГўГ¶Г 
 ----------------------------------------------------------------------
 LoadScheme("mob_trader",		"mob_trader",		stype_trader)
 LoadScheme("mob_trade",			"mob_trade",		stype_trader)
 ----------------------------------------------------------------------
--- Загрузка модулей физических объектов:
+-- Г‡Г ГЈГ°ГіГ§ГЄГ  Г¬Г®Г¤ГіГ«ГҐГ© ГґГЁГ§ГЁГ·ГҐГ±ГЄГЁГµ Г®ГЎГєГҐГЄГІГ®Гў:
 ----------------------------------------------------------------------
 LoadScheme("ph_car",			"ph_car",      		stype_item)
 LoadScheme("ph_door",			"ph_door",		stype_item)
@@ -81,11 +83,11 @@ LoadScheme("ph_minigun",		"ph_minigun",		stype_item)
 LoadScheme("ph_oscillate",		"ph_oscillate",		stype_item)
 LoadScheme("ph_sound",			"ph_sound",		stype_item)
 ----------------------------------------------------------------------
--- Загрузка модулей вертолёта:
+-- Г‡Г ГЈГ°ГіГ§ГЄГ  Г¬Г®Г¤ГіГ«ГҐГ© ГўГҐГ°ГІГ®Г«ВёГІГ :
 ----------------------------------------------------------------------
 LoadScheme("heli_move",			"heli_move",		stype_heli)
 ----------------------------------------------------------------------
--- Загрузка модулей рестрикторов:
+-- Г‡Г ГЈГ°ГіГ§ГЄГ  Г¬Г®Г¤ГіГ«ГҐГ© Г°ГҐГ±ГІГ°ГЁГЄГІГ®Г°Г®Гў:
 ----------------------------------------------------------------------
 LoadScheme("sr_no_weapon",		"sr_no_weapon",		stype_restrictor)
 LoadScheme("sr_teleport",		"sr_teleport",		stype_restrictor)
@@ -120,6 +122,9 @@ LoadScheme("stealth_nvg",		"stealth_nvg",		stype_stalker)
 LoadScheme("visual_memory_manager",	"visual_memory_manager",stype_stalker)
 LoadScheme("revision_indoor_check",	"revision_indoor_check",stype_stalker)   -- NOWA LINIA
 LoadScheme("redone_ai_aim_settings",	"redone_ai_aim_settings",stype_stalker)
+LoadScheme("redone_ai_weapons",		"redone_ai_weapons",	stype_stalker)
+LoadScheme("redone_ai_injured",		"redone_ai_injured",	stype_stalker)
+LoadScheme("demonized_molotov_binder",	"demonized_molotov_binder",	stype_stalker)
 LoadScheme("xr_eat_medkit",		"xr_eat_medkit",	stype_stalker)
 ----------------------------------------------------------------------
 function on_game_start()

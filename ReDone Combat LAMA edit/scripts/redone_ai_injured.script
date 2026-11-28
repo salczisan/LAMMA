@@ -1,3 +1,5 @@
+redone_ai_injured = redone_ai_injured or {}
+
 --[[----------------------------------------------------------------------------------------------------------
 
 ------------------------------------------------------------------------------------------------------------]]
@@ -200,7 +202,7 @@ function on_level_changing()
 	last_mapping = {}
 end
 
-function on_game_start()
+function redone_ai_injured.on_game_start()
 	install_state_mgr_hook()
 
 	RegisterScriptCallback("npc_on_death_callback", npc_on_death_callback)
