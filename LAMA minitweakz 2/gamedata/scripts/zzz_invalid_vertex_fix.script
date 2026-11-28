@@ -32,7 +32,8 @@ local MAX_U16 = 65535        -- u16(-1): invalid group / secondary sentinel
 -- ============================================================
 -- State
 -- ============================================================
-zzz_invalid_vertex_fix = zzz_invalid_vertex_fix or {}
+_G.zzz_invalid_vertex_fix = _G.zzz_invalid_vertex_fix or {}
+local zzz_invalid_vertex_fix = _G.zzz_invalid_vertex_fix
 
 local ran_this_level       = false
 local level_graph_cache    = nil
@@ -319,7 +320,7 @@ local function do_fix()
     for _, e in ipairs(members_first) do try_release(e.id, e.sec) end
     for _, e in ipairs(shells_last)   do try_release(e.id, e.sec) end
 
-    log("done. released=" .. tostring(n_ok)
+    log("done. processed=" .. tostring(n_ok)
         .. " failed=" .. tostring(n_fail)
         .. " skipped=" .. tostring(n_skip)
         .. " dry=" .. tostring(CFG_DRY_RUN))
