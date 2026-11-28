@@ -904,8 +904,9 @@ local function is_danger(npc,best_danger,script)
 		else
 			local from_actor = danger_source_object and db.actor
 				and danger_source_object:id() == db.actor:id()
-			if not (best_danger_object and (IsMonster(best_danger_object) or IsStalker(best_danger_object))
-				and (from_actor or npc:relation(best_danger_object) >= 2)) then
+			local hostile_entity = best_danger_object
+				and (IsMonster(best_danger_object) or IsStalker(best_danger_object))
+			if not (from_actor or (hostile_entity and npc:relation(best_danger_object) >= 2)) then
 				return false
 			end
 		end
