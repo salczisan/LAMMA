@@ -11,8 +11,6 @@ local pass_dead_object_callbacks = {
     monster_on_death_callback = true,
     npc_on_net_destroy = true,
     monster_on_net_destroy = true,
-    npc_on_hit_callback = true,
-    monster_on_hit_callback = true,
 }
 
 local function install()
