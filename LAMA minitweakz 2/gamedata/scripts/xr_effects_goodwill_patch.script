@@ -2,7 +2,8 @@
 -- Registers complete_task_inc_goodwill into xr_effects if missing.
 -- Registered as a utility module by ReDone's central modules.script dispatcher.
 
-xr_effects_goodwill_patch = xr_effects_goodwill_patch or {}
+_G.xr_effects_goodwill_patch = _G.xr_effects_goodwill_patch or {}
+local xr_effects_goodwill_patch = _G.xr_effects_goodwill_patch
 
 local function install()
     if type(xr_effects) ~= "table" then
