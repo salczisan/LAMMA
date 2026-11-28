@@ -1212,7 +1212,7 @@ local function script_action_danger_scripted(npc,st)
 			return
 		end
 
-		state_mgr.set_state(npc,"threat_danger",nil,nil,{look_position = who_dist and who_dist < 22500 and bdo and bdo:position() or bdo_pos},{fast_set = true})
+		state_mgr.set_state(npc,"threat_danger",nil,nil,{look_position = who_dist and who_dist < 22500 and target_pos or bdo_pos},{fast_set = true})
 	elseif (st.stage == 2) then
 		if (npc:level_vertex_id() == st.lvid) then
 			local tg = time_global()
@@ -1221,11 +1221,11 @@ local function script_action_danger_scripted(npc,st)
 				st.stage = 1
 				return
 			end
-			state_mgr.set_state(npc,"threat_danger",nil,nil,{look_position = who_dist and who_dist < 22500 and bdo and bdo:position() or bdo_pos},{fast_set = true})
+			state_mgr.set_state(npc,"threat_danger",nil,nil,{look_position = who_dist and who_dist < 22500 and target_pos or bdo_pos},{fast_set = true})
 			return
 		end
 
-		state_mgr.set_state(npc,"assault",nil,nil,{look_position = who_dist and who_dist < 22500 and bdo and bdo:position() or bdo_pos},{fast_set = true})
+		state_mgr.set_state(npc,"assault",nil,nil,{look_position = who_dist and who_dist < 22500 and target_pos or bdo_pos},{fast_set = true})
 		utils_obj.send_to_nearest_accessible_vertex(npc,st.lvid)
 	end
 end
