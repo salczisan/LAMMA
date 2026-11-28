@@ -438,8 +438,6 @@ perk_based_artefacts.artefact_props.af_repei =
 	end)(),
 
 	on_before_hit = function(self, actor, artefact, artefact_count, artefact_ids, artefact_names, npc, s_hit, bone_id, flags)
-		local wpn = s_hit and s_hit.weapon_id and level.object_by_id(s_hit.weapon_id)
-		if not wpn then return end
 
 		local hit_k = self.hit_coeff
 		
