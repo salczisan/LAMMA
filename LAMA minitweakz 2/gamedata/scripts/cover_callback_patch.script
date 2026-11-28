@@ -1,27 +1,33 @@
 -- cover_callback_patch.script
--- FIX: original valid_npc() blocked ANY non-alive object including items,
--- smart terrains, and server entities passed as 2nd arg to SendScriptCallback.
--- This broke callbacks like server_entity_on_register, npc_on_eval_danger, etc.
---
--- New logic: pass through if obj:alive() errors (not a creature),
--- block only if confirmed dead.
+-- Pass through non-creature objects (items, smart terrains, server entities)
+-- without blocking their callbacks. Only suppress confirmed-dead creatures
+-- for ordinary callbacks; death/destruction notifications must still be sent.
+
+if _G.__lama_cover_callback_patch_installed then return end
 
 local original_SendScriptCallback = SendScriptCallback
-
-local function is_confirmed_dead(obj)
-    if obj == nil then return false end
-    if type(obj) ~= "userdata" then return false end
-    -- Try alive(). If it errors, obj is not a creature → don't block.
-    local ok, alive = pcall(function() return obj:alive() end)
-    if not ok then return false end  -- not a creature type, pass through
-    return not alive                  -- block only confirmed-dead creatures
+if type(original_SendScriptCallback) ~= "function" then
+    printf("![cover_callback_patch] SendScriptCallback is unavailable; patch skipped")
+    return
 end
 
-function SendScriptCallback(name, obj, ...)
-    if is_confirmed_dead(obj) then
-        return
-    end
-    if original_SendScriptCallback then
-        original_SendScriptCallback(name, obj, ...)
-    end
+local pass_dead_object_callbacks = {
+    npc_on_death_callback = true,
+    monster_on_death_callback = true,
+    npc_on_net_destroy = true,
+    monster_on_net_destroy = true,
+}
+
+local function is_confirmed_dead(name, obj)
+    if pass_dead_object_callbacks[name] then return false end
+    if obj == nil or type(obj) ~= "userdata" then return false end
+    local ok, alive = pcall(function() return obj:alive() end)
+    if not ok then return false end
+    return alive == false
+end
+
+_G.__lama_cover_callback_patch_installed = true
+SendScriptCallback = function(name, obj, ...)
+    if is_confirmed_dead(name, obj) then return end
+    return original_SendScriptCallback(name, obj, ...)
 end
