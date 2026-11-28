@@ -1,3 +1,5 @@
+xr_eat_medkit = xr_eat_medkit or {}
+
 --[[
 ************************************************************
 					xr_eat_medkit
@@ -41,7 +43,7 @@ function on_register(se, kind)
 	end
 end
 
-function on_game_start()
+function xr_eat_medkit.on_game_start()
 	local ini = ini_file("ai_tweaks\\xr_eat_medkit.ltx")
 	_enabled = ini:r_bool_ex("plugin", "enable", false)
 	if not _enabled then ini = nil return end
