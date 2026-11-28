@@ -84,6 +84,7 @@ end
 -----------------------------------------------------------------------------
 local function get_danger_name(best_danger)
 	local best_danger_object = best_danger:object()
+	local danger_source_object = best_danger_object
 	local bd_type = best_danger:type()
 
 	if bd_type ~= danger_object.grenade and best_danger:dependent_object() ~= nil then
@@ -891,8 +892,8 @@ local function is_danger(npc,best_danger,script)
 				return false
 			end
 		else
-			local from_actor = best_danger_object and db.actor
-				and best_danger_object:id() == db.actor:id()
+			local from_actor = danger_source_object and db.actor
+				and danger_source_object:id() == db.actor:id()
 			if not (best_danger_object and (IsMonster(best_danger_object) or IsStalker(best_danger_object))
 				and (from_actor or npc:relation(best_danger_object) >= 2)) then
 				return false
