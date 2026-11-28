@@ -1109,8 +1109,22 @@ local function script_action_danger_scripted(npc,st)
 	local bdo = get_danger_by_id(script_danger[id].id)
 
 	local bdo_pos = script_danger[id].position
-	local dist = bdo_pos and npc:position():distance_to_sqr(bdo_pos)
-	local who_dist = bdo and bdo:position():distance_to_sqr(bdo_pos)
+	local target_pos = bdo_pos
+	local target_visible = bdo and has_los(npc, bdo) or false
+
+	if bdo then
+		if target_visible then
+			target_pos = bdo:position()
+		else
+			local memory_time = npc:memory_time(bdo)
+			if memory_time and memory_time > 0 then
+				target_pos = npc:memory_position(bdo) or bdo_pos
+			end
+		end
+	end
+
+	local dist = target_pos and npc:position():distance_to_sqr(target_pos)
+	local who_dist = target_pos and bdo_pos and target_pos:distance_to_sqr(bdo_pos)
 
 	local tg = time_global()
 
@@ -1140,12 +1154,12 @@ local function script_action_danger_scripted(npc,st)
 	end]]--
 
 	if (st.stage == 1) then
-		local enemy_pos = bdo and bdo:position() or bdo_pos or npc:position()
+		local enemy_pos = target_pos or bdo_pos or npc:position()
 		local new_vid = redone_ai_combat.get_combat_movement(npc, enemy_pos)
 		if not (new_vid) then
 			new_vid = random_choice(
 				utils_obj.try_to_strafe(npc),
-				utils_obj.try_to_strafe_behind_enemy(npc, bdo or nil, npc:level_vertex_id()),
+				utils_obj.try_to_strafe_behind_enemy(npc, target_visible and bdo or nil, npc:level_vertex_id()),
 				utils_obj.try_go_cover(npc, enemy_pos),
 				utils_obj.try_go_cover_backward(npc, enemy_pos, 25),
 				utils_obj.try_go_backward(npc, 15)
@@ -1188,7 +1202,7 @@ local function script_action_danger_scripted(npc,st)
 			local sm = db.storage[npc:id()].state_mgr
 			if (sm and sm.target_state ~= "assault") then
 				npc:clear_animations()
-				sm:set_state("assault",nil,nil,{look_position = who_dist and who_dist < 22500 and bdo and bdo:position() or bdo_pos}, {fast_set = true})
+				sm:set_state("assault",nil,nil,{look_position = who_dist and who_dist < 22500 and target_pos or bdo_pos}, {fast_set = true})
 				sm.animation:set_state(nil, true)
 				sm.animation:set_control()
 				sm.animstate:set_state(nil, true)
