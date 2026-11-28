@@ -197,7 +197,12 @@ function load_state(m_data)
 	stealth_nvg_ps = m_data.stealth_nvg_ps or {}
 end
 
-function on_game_start()
+-- ReDone modules.script dispatches this script through
+-- _G["stealth_nvg"].on_game_start(); keep the ReVision implementation
+-- namespaced so it does not overwrite the central global on_game_start().
+stealth_nvg = stealth_nvg or {}
+
+function stealth_nvg.on_game_start()
 	on_option_change()		-- so nvg_enabled is right before the first update (load_state / sr_light run earlier)
 	RegisterScriptCallback("actor_on_update", actor_on_update)
 	RegisterScriptCallback("npc_on_net_spawn", npc_on_net_spawn)
