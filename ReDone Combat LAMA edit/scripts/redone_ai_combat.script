@@ -9,7 +9,14 @@ local DEBUG_ENEMY_OFF   = (enemy_debug_mode == 1)
 local DEBUG_ENEMY_CLEAN = (enemy_debug_mode == 2)
 local DEBUG_ENEMY_RAW   = (enemy_debug_mode == 3)
 local DEBUG_MOVEMENT    = stealth_mcm.get_config("debug_movement")
+local redone_ai_target  = stealth_mcm.get_config("redone_ai_target")
 -------------------------------
+
+-- The engine-selected enemy is the combat gate. Script-side fallback may only
+-- improve target choice after the engine has already established a hostile.
+local TARGET_SCAN_INTERVAL = 200
+local TARGET_SWITCH_RATIO = 0.85
+local TARGET_SWITCH_RATIO_SQR = TARGET_SWITCH_RATIO * TARGET_SWITCH_RATIO
 
 local stalker_combat_profile = {
         ["novice"]  = { abort = 20, release = 24 }, ["trainee"] = { abort = 22, release = 26 }, ["experienced"] = { abort = 24, release = 28 }, ["professional"] = { abort = 26, release = 30 },
@@ -78,7 +85,172 @@ end
 -----------------------------------------------------------------------------
 -- COMBAT ENEMY
 -----------------------------------------------------------------------------
-function get_combat_enemy(npc)
+local function get_object_by_id(id)
+	if id == nil then return nil end
+
+	-- Only return game_objects here. db.storage[id].object may be a broader
+	-- CScriptEntity wrapper without game_object methods such as :alive().
+	if db.actor and id == db.actor:id() then
+		return db.actor
+	end
+
+	return level.object_by_id(id)
+end
+
+local function valid_hostile(npc, enemy)
+	if not (npc and enemy and npc:alive()) then
+		return false
+	end
+
+	local enemy_id = enemy:id()
+	if enemy_id == npc:id() then
+		return false
+	end
+
+	local is_actor = db.actor and enemy_id == db.actor:id()
+	local cls = enemy:clsid()
+	if not is_actor and (not cls or not (IsStalker(nil, cls) or IsMonster(nil, cls))) then
+		return false
+	end
+
+	if not enemy:alive() then
+		return false
+	end
+
+	return npc:relation(enemy) == game_object.enemy
+end
+
+local function has_los(npc, st, enemy)
+	if not valid_hostile(npc, enemy) then return false end
+
+	st.los_cache = st.los_cache or {}
+	local cache = st.los_cache
+	local t = time_global()
+	local eid = enemy:id()
+
+	-- Avoid a false negative cache on the first 200 ms after level startup.
+	cache[eid] = cache[eid] or { last_t = -200, result = false }
+	local c = cache[eid]
+	if t - c.last_t < 200 then
+		return c.result
+	end
+
+	local res = demonized_geometry_ray
+		and demonized_geometry_ray.geo_los
+		and demonized_geometry_ray.geo_los(npc, enemy)
+
+	if res == nil then
+		res = false
+	end
+
+	c.last_t = t
+	c.result = res
+	return res
+end
+
+local function visible_hostile(npc, st, enemy)
+	return valid_hostile(npc, enemy) and npc:see(enemy) and has_los(npc, st, enemy)
+end
+
+local function nearest_visible_hostile(npc, st, engine_enemy)
+	local nearest = nil
+	local nearest_dist = math.huge
+	local seen_ids = {}
+
+	local function consider(enemy)
+		if not enemy then return end
+		local eid = enemy:id()
+		if seen_ids[eid] then return end
+		seen_ids[eid] = true
+
+		if visible_hostile(npc, st, enemy) then
+			local dist = npc:position():distance_to_sqr(enemy:position())
+			if dist < nearest_dist then
+				nearest = enemy
+				nearest_dist = dist
+			end
+		end
+	end
+
+	consider(engine_enemy)
+
+	for memory_obj in npc:memory_visible_objects() do
+		-- memory_visible_objects() yields memory records, not game_objects.
+		local remembered = memory_obj and memory_obj:object()
+		local eid = remembered and remembered:id()
+		consider(get_object_by_id(eid))
+	end
+
+	return nearest, nearest_dist
+end
+
+local function select_fallback_target(npc, st, engine_enemy)
+	if not redone_ai_target then
+		st.combat_target_id = nil
+		st.__target_scan_time = nil
+		st.__target_scan_id = nil
+		return engine_enemy
+	end
+
+	local tg = time_global()
+	local cached_id = st.__target_scan_id
+	if st.__target_scan_time and tg - st.__target_scan_time < TARGET_SCAN_INTERVAL then
+		local cached = get_object_by_id(cached_id)
+		if visible_hostile(npc, st, cached) then
+			return cached
+		end
+	end
+
+	local nearest, nearest_dist = nearest_visible_hostile(npc, st, engine_enemy)
+	local incumbent = get_object_by_id(st.combat_target_id)
+
+	if not visible_hostile(npc, st, incumbent) then
+		incumbent = visible_hostile(npc, st, engine_enemy) and engine_enemy or nil
+	end
+
+	local selected = incumbent
+	if nearest then
+		if not incumbent then
+			selected = nearest
+		elseif nearest:id() ~= incumbent:id() then
+			local incumbent_dist = npc:position():distance_to_sqr(incumbent:position())
+			if nearest_dist < incumbent_dist * TARGET_SWITCH_RATIO_SQR then
+				selected = nearest
+			end
+		end
+	end
+
+	-- Keep the engine's target as fallback when no currently visible candidate
+	-- exists. Do not start combat from script memory alone.
+	if not selected then
+		selected = valid_hostile(npc, engine_enemy) and engine_enemy or nil
+	end
+
+	st.combat_target_id = selected and selected:id() or nil
+	st.__target_scan_time = tg
+	st.__target_scan_id = selected and selected:id() or nil
+	return selected
+end
+
+local function log_enemy_switch(npc_id, enemy, engine_enemy)
+	if not DEBUG_ENEMY_CLEAN then return end
+
+	local eid = enemy and enemy:id() or false
+	local last = LAST_ENEMY_LOG[npc_id]
+	if last ~= eid then
+		if enemy then
+			local source = (engine_enemy and enemy:id() == engine_enemy:id()) and "ENGINE" or "FALLBACK"
+			d("[ENEMY] SWITCH | npc=" .. npc_id ..
+				" " .. tostring(last) .. " -> " .. tostring(eid) ..
+				" source=" .. source)
+		else
+			d("[ENEMY] STATE | npc=" .. npc_id .. " -> NONE")
+		end
+		LAST_ENEMY_LOG[npc_id] = eid
+	end
+end
+
+local function get_combat_enemy(npc)
 	if not npc or not npc:alive() then return nil end
 
 	local npc_id = npc:id()
@@ -88,136 +260,64 @@ function get_combat_enemy(npc)
 		st = db.storage[npc_id]
 	end
 
-	local function has_los(e)
-		if not e or not e:alive() then return false end
-
-		local st = db.storage[npc_id]
-		if not st then return false end
-
-		st.los_cache = st.los_cache or {}
-		local cache = st.los_cache
-		local t = time_global()
-		local eid = e:id()
-
-		cache[eid] = cache[eid] or { last_t = 0, result = false }
-		local c = cache[eid]
-		if t - c.last_t < 200 then
-			return c.result
-		end
-
-		local res = demonized_geometry_ray
-			and demonized_geometry_ray.geo_los
-			and demonized_geometry_ray.geo_los(npc, e)
-
-		if res == nil then
-			res = false
-		end
-
-		c.last_t = t
-		c.result = res
-		return res
+	local engine_enemy = npc:best_enemy()
+	if not valid_hostile(npc, engine_enemy) then
+		engine_enemy = nil
 	end
-	-------------------------------------------------
-	-- ENGINE ENEMY
-	-------------------------------------------------
-	local enemy = npc:best_enemy()
+
 	if DEBUG_ENEMY_RAW then
 		d("[ENEMY] ENGINE | npc=" .. npc_id ..
-		" best_enemy=" .. tostring(enemy and enemy:id() or -1))
+			" best_enemy=" .. tostring(engine_enemy and engine_enemy:id() or -1))
 	end
 
-	if enemy and enemy:alive() then
-		st.enemy_id = enemy:id()
-		st.last_seen_enemy = enemy:id()
-		st.last_seen_pos = enemy:position()
-		if DEBUG_ENEMY_CLEAN then
-			local eid = enemy:id()
-			local last = LAST_ENEMY_LOG[npc_id]
+	-- best_enemy() is authoritative for entering/staying in the combat layer.
+	-- Keep selector hysteresis in combat_target_id, separate from the public
+	-- st.enemy_id field used by xr_danger and xr_conditions.
+	if not engine_enemy then
+		st.combat_target_id = nil
+		st.__target_scan_time = nil
+		st.__target_scan_id = nil
 
-			if last ~= eid then
-				d("[ENEMY] SWITCH | npc=" .. npc_id ..
-				" " .. tostring(last) .. " -> " .. eid)
-				LAST_ENEMY_LOG[npc_id] = eid
-			end
+		if DEBUG_ENEMY_RAW then
+			d("[ENEMY] RESET | npc=" .. npc_id .. " engine best_enemy=nil")
 		end
-
-		if has_los(enemy) then
-			if DEBUG_ENEMY_RAW then
-				d("[ENEMY] LOS | npc=" .. npc_id ..
-				" CONFIRMED enemy=" .. enemy:id())
-			end
-			return enemy
-		else
-			if DEBUG_ENEMY_RAW then
-				d("[ENEMY] LOS | npc=" .. npc_id ..
-				" BLOCKED enemy=" .. enemy:id())
-			end
-		end
+		log_enemy_switch(npc_id, nil, nil)
+		return nil
 	end
 
-	-------------------------------------------------
-	-- MEMORY ENEMY
-	-------------------------------------------------
-	local enemy_id = st.enemy_id
+	local enemy = select_fallback_target(npc, st, engine_enemy) or engine_enemy
+
+	if valid_hostile(npc, enemy) then
+		local eid = enemy:id()
+		st.enemy_id = eid
+
+		if visible_hostile(npc, st, enemy) then
+			st.last_seen_enemy = eid
+			st.last_seen_pos = enemy:position()
+		end
+
+		if DEBUG_ENEMY_RAW then
+			local source = eid == engine_enemy:id() and "ENGINE" or "FALLBACK"
+			d("[ENEMY] ACTIVE | npc=" .. npc_id ..
+				" enemy=" .. eid ..
+				" source=" .. source ..
+				" los=" .. tostring(visible_hostile(npc, st, enemy)))
+		end
+
+		log_enemy_switch(npc_id, enemy, engine_enemy)
+		return enemy
+	end
+
+	st.combat_target_id = nil
+	st.__target_scan_id = nil
+
 	if DEBUG_ENEMY_RAW then
-		d("[ENEMY] MEMORY | npc=" .. npc_id ..
-		" enemy_id=" .. tostring(enemy_id))
+		d("[ENEMY] RESET | npc=" .. npc_id .. " no valid enemy")
 	end
-
-	if enemy_id then
-		local mem_enemy = level.object_by_id(enemy_id)
-		if mem_enemy and mem_enemy:alive() then
-			if DEBUG_ENEMY_CLEAN then
-				local last = LAST_ENEMY_LOG[npc_id]
-				if last ~= enemy_id then
-					d("[ENEMY] SWITCH | npc=" .. npc_id ..
-					" " .. tostring(last) .. " -> " .. enemy_id)
-					LAST_ENEMY_LOG[npc_id] = enemy_id
-				end
-			end
-
-			if has_los(mem_enemy) then
-				if DEBUG_ENEMY_RAW then
-					d("[ENEMY] MEMORY LOS | npc=" .. npc_id ..
-					" ACTIVE enemy=" .. enemy_id)
-				end
-				return mem_enemy
-			else
-				if DEBUG_ENEMY_RAW then
-					d("[ENEMY] MEMORY LOS | npc=" .. npc_id ..
-					" BLOCKED enemy=" .. enemy_id)
-				end
-
-				if st.last_seen_pos then
-					d("[ENEMY] FALLBACK | npc=" .. npc_id ..
-					" using last_seen_pos")
-					return mem_enemy
-				end
-				return mem_enemy
-			end
-		end
-	end
-	-------------------------------------------------
-	-- NO VALID ENEMY
-	-------------------------------------------------
-	if st then st.enemy_id = nil end
-	if DEBUG_ENEMY_RAW then
-		d("[ENEMY] RESET | npc=" .. npc_id ..
-		" no valid enemy")
-	end
-
-	if DEBUG_ENEMY_CLEAN then
-		local last = LAST_ENEMY_LOG[npc_id]
-		if last ~= false then
-			d("[ENEMY] STATE | npc=" .. npc_id ..
-			" -> NONE")
-			LAST_ENEMY_LOG[npc_id] = false
-		end
-	end
+	log_enemy_switch(npc_id, nil, engine_enemy)
 	return nil
 end
 
------------------------------------------------------------------------------
 -- COMBAT UTLIS
 -----------------------------------------------------------------------------
 local function set_weapon(npc)
@@ -496,6 +596,7 @@ local function on_option_change()
         DEBUG_ENEMY_CLEAN = (enemy_debug_mode == 2)
         DEBUG_ENEMY_RAW   = (enemy_debug_mode == 3)
         DEBUG_MOVEMENT    = stealth_mcm.get_config("debug_movement")
+        redone_ai_target  = stealth_mcm.get_config("redone_ai_target")
 end
 
 -----------------------------------------------------------------------------
