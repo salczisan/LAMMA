@@ -16,7 +16,7 @@ local level = level
 local alife = alife
 --------------------
 
-local Items
+local Items = {}
 local Enable
 local StateWalk
 local StateRun
@@ -27,6 +27,7 @@ local LootTable
 local ArtifactDectection
 local ArtifactSearchTimer
 local ArtifactCommunities
+local UseCorpseLootTable
 
 ------------------------------------------
 -- Localized Functions
