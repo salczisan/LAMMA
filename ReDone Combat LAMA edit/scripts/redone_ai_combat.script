@@ -289,13 +289,10 @@ local function get_combat_enemy(npc)
 
 	if valid_hostile(npc, enemy) then
 		local eid = enemy:id()
-		st.enemy_id = eid
 
-		if visible_hostile(npc, st, enemy) then
-			st.last_seen_enemy = eid
-			st.last_seen_pos = enemy:position()
-		end
-
+		-- Keep the selector's active target private to Combat Tactix.
+		-- st.enemy_id remains owned by xr_combat_ignore/xr_danger and is read
+		-- by xr_conditions, xr_danger, and the original ALife behaviour hooks.
 		if DEBUG_ENEMY_RAW then
 			local source = eid == engine_enemy:id() and "ENGINE" or "FALLBACK"
 			d("[ENEMY] ACTIVE | npc=" .. npc_id ..
