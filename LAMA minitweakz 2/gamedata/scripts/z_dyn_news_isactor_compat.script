@@ -3,6 +3,8 @@
     a global in Anomaly 1.5.3. Keep the public global API, but protect
     ID access because callers can pass non-game or stale objects.
 ]]
+_G.z_dyn_news_isactor_compat = _G.z_dyn_news_isactor_compat or {}
+
 if not _G.IsActor then
     _G.IsActor = function(obj)
         if not (db and db.actor and obj) then return false end
